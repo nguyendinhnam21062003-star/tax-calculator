@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PR Tax Calculator</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--surface:#181c27;--surface2:#1e2436;--border:#2a3050;
+  --accent:#4f8ef7;--accent2:#38d9a9;--accent3:#f6a623;--danger:#e05c5c;
+  --text:#e8eaf0;--text2:#8892aa;--text3:#5a647a;
+  --mono:'IBM Plex Mono',monospace;--sans:'IBM Plex Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--bg);color:var(--text);font-family:var(--sans);min-height:100vh;}
+
+.header{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 28px;display:flex;align-items:center;gap:14px;}
+.logo{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--accent);letter-spacing:2px;background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.3);padding:5px 11px;border-radius:4px;}
+.header-title{font-size:17px;font-weight:600;}
+.header-sub{font-size:11px;color:var(--text2);font-family:var(--mono);margin-top:1px;}
+
+.tabs{display:flex;padding:0 28px;background:var(--surface);border-bottom:1px solid var(--border);}
+.tab-btn{background:none;border:none;color:var(--text2);font-family:var(--sans);font-size:13px;font-weight:500;padding:13px 22px;cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;display:flex;align-items:center;gap:7px;}
+.tab-btn:hover{color:var(--text);}
+.tab-btn.active{color:var(--accent);border-bottom-color:var(--accent);}
+.tab-content{display:none;}.tab-content.active{display:block;}
+.main{padding:24px 28px;max-width:1400px;}
+
+.card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:22px;margin-bottom:20px;}
+.section-label{font-family:var(--mono);font-size:10px;font-weight:600;letter-spacing:2px;color:var(--accent2);text-transform:uppercase;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+.section-label::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* UPLOAD ZONE */
+.upload-zone{border:2px dashed var(--border);border-radius:8px;padding:36px 20px;text-align:center;cursor:pointer;transition:all .2s;background:rgba(255,255,255,.01);}
+.upload-zone:hover,.upload-zone.dragover{border-color:var(--accent);background:rgba(79,142,247,.05);}
+.upload-icon{font-size:36px;margin-bottom:10px;}
+.upload-text{font-size:14px;color:var(--text2);}
+.upload-hint{font-size:11px;color:var(--text3);font-family:var(--mono);margin-top:5px;}
+.upload-btn-ui{display:inline-block;margin-top:14px;background:var(--accent);color:#fff;border:none;border-radius:6px;padding:8px 20px;font-size:13px;font-weight:500;cursor:pointer;font-family:var(--sans);}
+
+.file-info{display:none;align-items:center;gap:10px;padding:10px 14px;background:rgba(56,217,169,.08);border:1px solid rgba(56,217,169,.25);border-radius:8px;margin-top:10px;}
+.file-info.show{display:flex;}
+.file-name{font-size:13px;font-weight:500;color:var(--accent2);}
+.file-size{font-size:11px;color:var(--text2);font-family:var(--mono);}
+.file-remove{margin-left:auto;background:none;border:none;color:var(--text3);cursor:pointer;font-size:16px;}
+.file-remove:hover{color:var(--danger);}
+
+/* RAW PREVIEW TABLE */
+.raw-preview{margin-top:12px;display:none;}
+.raw-preview.show{display:block;}
+.raw-table{border-collapse:collapse;font-size:11px;font-family:var(--mono);white-space:nowrap;width:100%;}
+.raw-table td,.raw-table th{border:1px solid var(--border);padding:3px 8px;color:var(--text2);}
+.raw-table thead th{background:var(--surface2);color:var(--accent2);font-size:10px;position:sticky;top:0;z-index:2;}
+.raw-table tr:hover td{background:rgba(79,142,247,.06);}
+.raw-table .rn{background:var(--surface2)!important;color:var(--text3);font-size:9px;text-align:center;min-width:24px;position:sticky;left:0;z-index:1;}
+
+/* FIELD MAPPING */
+.mapping-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:12px;}
+.map-row{background:var(--surface2);border:1px solid var(--border);border-radius:7px;padding:10px 12px;display:flex;flex-direction:column;gap:5px;}
+.map-label{font-size:10px;color:var(--text3);font-family:var(--mono);letter-spacing:1px;text-transform:uppercase;}
+.map-value{font-size:12px;font-weight:600;color:var(--accent2);font-family:var(--mono);}
+.map-source{font-size:10px;color:var(--text3);}
+
+/* BUTTONS */
+.extract-btn{background:linear-gradient(135deg,var(--accent),#3a6fd8);color:#fff;border:none;border-radius:8px;padding:11px 26px;font-size:14px;font-weight:600;cursor:pointer;font-family:var(--sans);display:flex;align-items:center;gap:9px;margin-top:14px;transition:all .2s;}
+.extract-btn:hover{transform:translateY(-1px);box-shadow:0 4px 18px rgba(79,142,247,.3);}
+.extract-btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.spinner{width:15px;height:15px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;display:none;}
+.spinner.show{display:block;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.status-bar{display:none;align-items:center;gap:9px;padding:9px 14px;border-radius:6px;font-size:13px;margin-top:10px;}
+.status-bar.show{display:flex;}
+.status-bar.info{background:rgba(79,142,247,.1);border:1px solid rgba(79,142,247,.25);color:var(--accent);}
+.status-bar.success{background:rgba(56,217,169,.1);border:1px solid rgba(56,217,169,.25);color:var(--accent2);}
+.status-bar.error{background:rgba(224,92,92,.1);border:1px solid rgba(224,92,92,.25);color:var(--danger);}
+.status-bar.warn{background:rgba(246,166,35,.1);border:1px solid rgba(246,166,35,.25);color:var(--accent3);}
+
+.action-row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+.btn{border:none;border-radius:7px;padding:9px 20px;font-size:13px;font-weight:600;cursor:pointer;font-family:var(--sans);display:flex;align-items:center;gap:7px;transition:all .2s;}
+.btn-print{background:linear-gradient(135deg,#2e7d32,#388e3c);color:#fff;}
+.btn-print:hover{transform:translateY(-1px);box-shadow:0 4px 14px rgba(46,125,50,.3);}
+.btn-copy{background:rgba(246,166,35,.15);color:var(--accent3);border:1px solid rgba(246,166,35,.3);}
+.btn-copy:hover{background:rgba(246,166,35,.25);}
+.btn-reset{background:var(--surface2);color:var(--text2);border:1px solid var(--border);}
+.btn-reset:hover{color:var(--text);}
+.btn-send{background:linear-gradient(135deg,var(--accent2),#20a090);color:#fff;}
+.btn-send:hover{transform:translateY(-1px);}
+
+/* ── EXCEL-STYLE PR TAX TABLE ── */
+.excel-wrapper{overflow:auto;border-radius:8px;border:1px solid #c8c8c8;background:#fff;}
+.excel-table{border-collapse:collapse;width:100%;font-family:Calibri,Arial,sans-serif;font-size:11px;color:#000;}
+.excel-table td,.excel-table th{border:1px solid #d0d0d0;padding:0;vertical-align:middle;}
+.ex-col-letters th{background:#f2f2f2;font-size:9px;font-family:monospace;color:#666;text-align:center;padding:2px 4px;border:1px solid #d0d0d0;}
+.row-num{background:#f2f2f2!important;color:#888;font-size:9px;width:22px;text-align:center;padding:3px 4px!important;}
+.ex-title td{border:none!important;font-size:13px;font-weight:700;text-align:center;padding:10px 4px 2px;}
+.ex-date-row td{border:none!important;text-align:right;padding:2px 8px 8px;font-size:11px;}
+.ex-header td{background:#1f3864;color:#fff;font-weight:700;text-align:center;padding:5px 6px;font-size:10px;line-height:1.3;}
+.ex-section td{background:#dce6f1;font-weight:700;padding:4px 6px;font-size:10.5px;}
+.ex-customs-ref td{background:#e9f0fa;font-size:10px;padding:3px 6px;}
+.ex-data td{background:#fff;padding:4px 6px;}
+.ex-data td.tr,.ex-subtotal td.tr,.ex-grand-total td.tr{white-space:nowrap;}
+.ex-data:hover td{background:#fffde7;}
+.ex-subtotal td{background:#e2efda;font-weight:700;padding:4px 6px;}
+.ex-spacer td{background:#fff;border:none!important;height:6px;}
+.ex-grand-total td{background:#fce4d6;font-weight:700;font-size:11.5px;padding:5px 6px;}
+.ex-notes td{background:#fff;border:none!important;padding:5px 6px;font-size:10px;}
+.ex-sig-gap td{background:#fff;border:none!important;height:44px;}
+.ex-sig td{background:#fff;border:none!important;font-weight:700;font-size:11px;padding:2px 8px;}
+.ex-sig-role td{background:#fff;border:none!important;color:#555;font-size:10px;padding:2px 8px;}
+.tc{text-align:center!important;}.tr{text-align:right!important;}.tl{text-align:left!important;}
+[contenteditable]{outline:none;cursor:text;}
+[contenteditable]:focus{background:rgba(255,220,50,.18)!important;box-shadow:inset 0 0 0 2px #f0a000;}
+
+/* EMAIL TAB */
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.form-label{font-size:11px;font-weight:600;color:var(--text2);font-family:var(--mono);letter-spacing:.8px;text-transform:uppercase;}
+.form-input{background:var(--surface2);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:var(--sans);font-size:13px;padding:8px 11px;outline:none;transition:border-color .2s;}
+.form-input:focus{border-color:var(--accent);}
+textarea.form-input{resize:vertical;min-height:70px;}
+.email-preview{background:#fff;color:#000;border-radius:8px;padding:22px 26px;font-family:Calibri,Arial,sans-serif;font-size:12px;line-height:1.6;}
+.email-subject-line{font-weight:700;font-size:13px;margin-bottom:14px;padding-bottom:7px;border-bottom:2px solid #1f3864;color:#1f3864;}
+.email-table{width:100%;border-collapse:collapse;font-size:11px;margin:14px 0;}
+.email-table th{background:#1f3864;color:#fff;padding:6px 9px;border:1px solid #999;font-size:10.5px;text-align:center;}
+.email-table td{padding:5px 9px;border:1px solid #ccc;}
+.email-table tr:nth-child(even) td{background:#f5f8ff;}
+.red{color:#c00;font-weight:700;}
+
+@media print{
+  .header,.tabs,.card:has(.upload-zone),.card:has(.raw-preview),.mapping-grid,.action-row,.section-label{display:none!important;}
+  .excel-wrapper{border:none;}
+  body{background:#fff;}
+  .main{padding:0;}
+  .ex-col-letters,.row-num{display:none;}
+}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">TAX</div>
+  <div>
+    <div class="header-title">PR Tax Calculator</div>
+    <div class="header-sub">Upload Excel tờ khai → Tự động điền bảng tính · Import Duty & VAT</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab-btn active" id="tb1" onclick="switchTab(1)">📋 PR Tax Calculation</button>
+  <button class="tab-btn" id="tb2" onclick="switchTab(2)">📧 Gửi Email Thuế</button>
+</div>
+
+<!-- ═══ TAB 1 ═══ -->
+<div id="tab1" class="tab-content active">
+<div class="main">
+
+  <!-- STEP 1: UPLOAD -->
+  <div class="card">
+    <div class="section-label">01 · Upload File Excel Tờ Khai Hải Quan</div>
+    <div class="upload-zone" id="uploadZone" onclick="document.getElementById('fi').click()">
+      <div class="upload-icon">📊</div>
+      <div class="upload-text">Kéo thả hoặc click để upload file Excel tờ khai hải quan</div>
+      <div class="upload-hint">Hỗ trợ .xlsx · .xls · .csv — Đọc trực tiếp, không cần server</div>
+      <button class="upload-btn-ui" onclick="event.stopPropagation()">Chọn File Excel</button>
+    </div>
+    <input type="file" id="fi" accept=".xlsx,.xls,.csv" style="display:none" onchange="handleFile(event)">
+
+    <div class="file-info" id="fileInfo">
+      <span style="font-size:20px">📊</span>
+      <div>
+        <div class="file-name" id="fileName"></div>
+        <div class="file-size" id="fileMeta"></div>
+      </div>
+      <button class="file-remove" onclick="removeFile()">✕</button>
+    </div>
+
+    <!-- Raw data preview -->
+    <div class="raw-preview" id="rawPreview"></div>
+
+    <div class="status-bar" id="statusBar"></div>
+  </div>
+
+  <!-- STEP 2: FIELD MAPPING (shown after parse) -->
+  <div class="card" id="mappingCard" style="display:none">
+    <div class="section-label">02 · Dữ Liệu Nhận Diện Được</div>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:4px">Xem lại thông tin AI tìm được từ file. Có thể gửi lên AI để phân tích thêm nếu cần.</p>
+    <div class="mapping-grid" id="mappingGrid"></div>
+
+    <button class="extract-btn" id="extractBtn" onclick="sendToAI()">
+      <div class="spinner" id="spinner"></div>
+      <span id="extractTxt">🤖 Phân Tích Bằng AI & Điền Bảng Tính</span>
+    </button>
+    <div class="status-bar" id="aiStatus"></div>
+  </div>
+
+  <!-- STEP 3: PR TAX TABLE -->
+  <div class="card" id="taxCard">
+    <div class="section-label">03 · Bảng Tính PR Tax (Excel-style · Click ô để sửa)</div>
+    <div class="excel-wrapper" id="excelWrapper"></div>
+    <div class="action-row">
+      <button class="btn btn-print" onclick="doPrint()">🖨️ In / Xuất PDF</button>
+      <button class="btn btn-copy" onclick="copyToEmailTab()">📋 Copy sang Email Tab</button>
+      <button class="btn btn-reset" onclick="resetAll()">↺ Reset</button>
+    </div>
+  </div>
+
+</div>
+</div>
+
+<!-- ═══ TAB 2 ═══ -->
+<div id="tab2" class="tab-content">
+<div class="main">
+  <div class="card">
+    <div class="section-label">Email Thuế Nhập Khẩu</div>
+    <div class="form-group"><label class="form-label">To</label><input class="form-input" id="eTo" placeholder="tax@company.com"></div>
+    <div class="form-group"><label class="form-label">CC</label><input class="form-input" id="eCC" placeholder="manager@company.com"></div>
+    <div class="form-group"><label class="form-label">Subject</label><input class="form-input" id="eSubject" value="[THÔNG BÁO THUẾ NHẬP KHẨU] – Tờ Khai Hải Quan"></div>
+    <div class="form-group"><label class="form-label">Lời dẫn</label>
+      <textarea class="form-input" id="eIntro">Kính gửi Phòng Kế Toán,
+
+Dưới đây là thông tin thuế nhập khẩu cần thanh toán. Vui lòng xử lý đúng hạn.</textarea>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Bảng Dữ Liệu</div>
+    <div style="margin-bottom:12px;display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn btn-send" onclick="addEmailRow()">＋ Thêm Dòng</button>
+      <button class="btn btn-copy" onclick="updatePreview()">🔄 Cập Nhật Preview</button>
+      <button class="btn btn-print" onclick="printEmail()">🖨️ In Email</button>
+    </div>
+    <div style="overflow-x:auto">
+      <table class="email-table" style="min-width:900px">
+        <thead><tr>
+          <th>STT</th><th>SỐ TỜ KHAI</th><th>TÊN HÀNG</th><th>TÊN NCC</th>
+          <th>INVOICE</th><th>TIỀN THUẾ (VND)</th><th>DUE</th><th>NOTES</th><th></th>
+        </tr></thead>
+        <tbody id="emailTbody"></tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card">
+    <div class="section-label">Preview Email</div>
+    <div class="email-preview" id="emailPreview"></div>
+  </div>
+</div>
+</div>
+
+<script>
+// ── State ──────────────────────────────────────────────────────────────
+let uploadedFile = null;
+let parsedSheets = {};   // raw sheet data from SheetJS
+let allCells = {};       // non-empty cells per sheet
+let rawText = '';        // flattened text for AI
+let extractedInfo = {};
+let emailRows = [];
+
+const today = new Date();
+const MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtShort = d => `${d.getDate()}-${MONTHS[d.getMonth()]}`;
+const fmtLong  = d => `${d.getDate()}/${d.getMonth()+1}/${d.getFullYear()}`;
+
+// ── Tabs ───────────────────────────────────────────────────────────────
+function switchTab(n){
+  [1,2].forEach(i=>{
+    document.getElementById('tab'+i).classList.toggle('active',i===n);
+    document.getElementById('tb'+i).classList.toggle('active',i===n);
+  });
+  if(n===2) updatePreview();
+}
+
+// ── Status helpers ─────────────────────────────────────────────────────
+function showStatus(id, type, msg){
+  const el = document.getElementById(id);
+  if(!msg){el.classList.remove('show');return;}
+  el.className=`status-bar show ${type}`;
+  el.textContent=msg;
+}
+
+// ── Drag & drop ────────────────────────────────────────────────────────
+const zone = document.getElementById('uploadZone');
+zone.addEventListener('dragover',e=>{e.preventDefault();zone.classList.add('dragover');});
+zone.addEventListener('dragleave',()=>zone.classList.remove('dragover'));
+zone.addEventListener('drop',e=>{e.preventDefault();zone.classList.remove('dragover');const f=e.dataTransfer.files[0];if(f)setFile(f);});
+
+function handleFile(e){ const f=e.target.files[0]; if(f) setFile(f); }
+
+function setFile(f){
+  uploadedFile=f;
+  document.getElementById('fileName').textContent=f.name;
+  document.getElementById('fileMeta').textContent=`${(f.size/1024).toFixed(1)} KB`;
+  document.getElementById('fileInfo').classList.add('show');
+  showStatus('statusBar','info','📖 Đang đọc file Excel...');
+  parseExcel(f);
+}
+
+function removeFile(){
+  uploadedFile=null;
+  parsedSheets={};
+  rawText='';
+  document.getElementById('fi').value='';
+  document.getElementById('fileInfo').classList.remove('show');
+  document.getElementById('rawPreview').classList.remove('show');
+  document.getElementById('mappingCard').style.display='none';
+  showStatus('statusBar','','');
+}
+
+// ── Parse Excel with SheetJS ───────────────────────────────────────────
+function parseExcel(file){
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const data = new Uint8Array(e.target.result);
+      // raw:true giữ số gốc, cellNF lấy format string
+      const wb = XLSX.read(data, {type:'array', cellNF:true, cellText:false, raw:true});
+      parsedSheets = {};
+      allCells = {}; // store {sheetName: [{r,c,v,f}]} for smarter lookup
+
+      wb.SheetNames.forEach(name => {
+        const ws = wb.Sheets[name];
+        // sheet_to_json với raw:false để có string đẹp
+        const rows = XLSX.utils.sheet_to_json(ws, {header:1, defval:'', raw:false});
+        parsedSheets[name] = rows;
+
+        // Also collect non-empty cells with their address for debugging
+        const cells = [];
+        Object.keys(ws).forEach(addr => {
+          if(addr[0]==='!') return;
+          const cell = ws[addr];
+          const val = cell.v !== undefined ? cell.v : '';
+          if(String(val).trim()) cells.push({addr, val: String(val).trim(), type: cell.t});
+        });
+        allCells[name] = cells;
+      });
+
+      // Build flat text: ALL rows, ALL sheets (no limit)
+      rawText = '';
+      wb.SheetNames.forEach(name => {
+        rawText += `\n=== Sheet: ${name} ===\n`;
+        parsedSheets[name].forEach((row, ri) => {
+          const line = row.map(c => String(c??'').trim()).filter(c=>c).join(' | ');
+          if(line) rawText += `[R${ri+1}] ${line}\n`;
+        });
+      });
+
+      // Auto-detect fields from raw text
+      const autoInfo = autoDetect(rawText, parsedSheets);
+      extractedInfo = autoInfo;
+
+      // Show raw table (first sheet, ALL rows)
+      showRawTable(parsedSheets[wb.SheetNames[0]]);
+
+      showMapping(autoInfo);
+      document.getElementById('mappingCard').style.display='block';
+      renderExcel(autoInfo);
+
+      const totalRows = Object.values(parsedSheets).reduce((s,r)=>s+r.length,0);
+      showStatus('statusBar','success',
+        `✅ Đọc xong: ${wb.SheetNames.length} sheet, ${totalRows} dòng · Đã điền bảng tính tự động. Dùng AI nếu cần kiểm tra thêm.`);
+
+    } catch(err){
+      showStatus('statusBar','error','❌ Lỗi đọc file: '+err.message);
+      console.error(err);
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+// ── Extract fields by direct cell mapping (format: ToKhaiHQ7N_*.xlsx) ──────
+function autoDetect(text, sheets) {
+  // Helper: lấy giá trị theo row/col (cả hai 0-indexed) từ sheet array
+  function cell(sheetName, row, col) {
+    const s = sheets[sheetName];
+    if (!s || !s[row]) return '';
+    const v = s[row][col];
+    return v !== undefined && v !== null ? String(v).trim() : '';
+  }
+
+  // Chuẩn hoá số VN: "24.000"->24000, "1.490"->1490, "74.789.894,4"->74789894.4
+  function cleanVN(s) {
+    if (!s) return '';
+    s = String(s).trim().replace(/[^0-9.,]/g, '');
+    if (!s) return '';
+    if (s.includes(',')) {
+      const [int, dec] = s.split(',');
+      return int.replace(/\.+/g, '') + '.' + dec;
+    }
+    return s.replace(/\.+/g, '');
+  }
+
+  const TKN = 'TKN';
+
+  // Số tờ khai: row4 colE -> [3][4]
+  const so_to_khai = cell(TKN, 3, 4);
+
+  // Mã loại hình: row6 colP -> [5][15] e.g. "A41      2  [ 4 ]"
+  const loaiHinhRaw = cell(TKN, 5, 15);
+  const ma_hinh_thuc = (loaiHinhRaw.match(/\b(A\d{2})\b/) || ['',''])[1] || loaiHinhRaw.slice(0,3);
+
+  // Tên cửa khẩu: row31 colZ -> [30][25] e.g. "CANG CAT LAI (HCM)"
+  const ten_cua_khau = cell(TKN, 30, 25);
+  // Mã HQ: Cat Lai = 02PG
+  const ma_hq = /CAT.?LAI|CÁT.?LÁI/i.test(ten_cua_khau) ? '02PG'
+              : /NOI.?BAI|NỘI.?BÀI/i.test(ten_cua_khau) ? '01A1'
+              : cell(TKN, 29, 20).slice(0,4);
+
+  // Số hóa đơn: row41 colJ -> [40][9] e.g. "A - 90485476"
+  const hoaDonRaw = cell(TKN, 40, 9);
+  const so_invoice = hoaDonRaw.replace(/^[A-Za-z\s\-]+/, '').trim() || hoaDonRaw;
+
+  // Số BL: row31 colD -> [30][3]
+  const so_bl = cell(TKN, 30, 3);
+
+  // NCC - Người xuất khẩu Tên: row23 colH -> [22][7]
+  const ten_ncc = cell(TKN, 22, 7);
+
+  // Ngày đăng ký: row8 colG -> [7][6] e.g. "01/06/2026 17:29:53"
+  const ngay_dang_ky = cell(TKN, 7, 6).split(' ')[0];
+
+  // Tỷ giá USD: row70 colAB -> [69][27] e.g. "26.143"
+  const ty_gia = cleanVN(cell(TKN, 69, 27));
+
+  // Tổng VAT phải nộp (VND): row68 colX -> [67][23] e.g. "74.789.894"
+  const total_vat_vnd = cleanVN(cell(TKN, 67, 23));
+
+  // Mô tả hàng hóa: row144 colG -> [143][6] — lấy EN trước dấu phẩy đầu
+  const moTaRaw = cell(TKN, 143, 6);
+  const ten_hang = moTaRaw.split(',')[0].trim();
+
+  // Số lượng (2): row148 colV -> [147][21] e.g. "24.000"
+  const so_luong = cleanVN(cell(TKN, 147, 21));
+
+  // Đơn vị SL(2): row148 colAE -> [147][30] e.g. "KGM"
+  const don_vi = cell(TKN, 147, 30) || 'KGM';
+
+  // Trị giá hóa đơn USD: row149 colI -> [148][8] e.g. "35.760"
+  const tri_gia_usd = cleanVN(cell(TKN, 148, 8));
+
+  // Đơn giá USD: row149 colV -> [148][21] e.g. "1.490"
+  const don_gia_usd = cleanVN(cell(TKN, 148, 21));
+
+  // Thuế NK: row153 colI -> [152][8] e.g. "0%"
+  const thue_suat_nhap_khau = cell(TKN, 152, 8).replace('%','').trim() || '0';
+
+  // Thuế VAT: row163 colI -> [162][8] e.g. "8%"
+  const thue_suat_vat = cell(TKN, 162, 8).replace('%','').trim() || '8';
+
+  return {
+    so_to_khai, ma_hinh_thuc, ma_hq, ten_cua_khau,
+    so_invoice, so_bl, ten_hang, ten_ncc,
+    so_luong, don_vi, don_gia_usd, tri_gia_usd,
+    ty_gia, thue_suat_nhap_khau, thue_suat_vat,
+    ngay_dang_ky, total_vat_vnd,
+  };
+}
+
+// ── Show raw table preview ─────────────────────────────────────────────
+function showRawTable(rows){
+  const preview = document.getElementById('rawPreview');
+  if(!rows || !rows.length){preview.classList.remove('show');return;}
+  // Show ALL rows (scrollable container)
+  const maxCols = Math.max(...rows.map(r=>r.length), 1);
+  const headers = Array.from({length:maxCols},(_,i)=>
+    `<th>${String.fromCharCode(65+(i%26))}</th>`).join('');
+  const body = rows.map((row,ri)=>{
+    const cells = Array.from({length:maxCols},(_,ci)=>
+      `<td title="${String(row[ci]??'')}">${String(row[ci]??'').slice(0,80)}</td>`).join('');
+    return `<tr><th class="rn">${ri+1}</th>${cells}</tr>`;
+  }).join('');
+  preview.innerHTML=`
+    <div style="font-size:11px;color:var(--text2);margin-bottom:6px">
+      📊 ${rows.length} dòng · ${maxCols} cột (scroll để xem hết)
+    </div>
+    <div style="max-height:280px;overflow:auto;border-radius:6px;border:1px solid var(--border)">
+      <table class="raw-table">
+        <thead><tr><th class="rn">#</th>${headers}</tr></thead>
+        <tbody>${body}</tbody>
+      </table>
+    </div>`;
+  preview.classList.add('show');
+}
+
+// ── Show mapping chips ─────────────────────────────────────────────────
+const FIELD_LABELS = {
+  so_to_khai:'Số Tờ Khai',ma_hinh_thuc:'Hình Thức',ma_hq:'Mã HQ',ten_cua_khau:'Cửa Khẩu',
+  so_invoice:'Invoice',so_bl:'BL/AWB',ten_hang:'Tên Hàng',ten_ncc:'Nhà Cung Cấp',
+  so_luong:'Số Lượng',don_vi:'Đơn Vị',don_gia_usd:'Đơn Giá USD',tri_gia_usd:'Trị Giá USD',
+  ty_gia:'Tỷ Giá',thue_suat_nhap_khau:'Thuế NK %',thue_suat_vat:'VAT %',ngay_dang_ky:'Ngày ĐK'
+};
+function showMapping(info){
+  document.getElementById('mappingGrid').innerHTML = Object.entries(FIELD_LABELS).map(([k,l])=>`
+    <div class="map-row">
+      <div class="map-label">${l}</div>
+      <div class="map-value" id="mv_${k}">${info[k]||'—'}</div>
+    </div>`).join('');
+}
+
+// ── Send to AI for smarter extraction ─────────────────────────────────
+async function sendToAI(){
+  if(!rawText){showStatus('aiStatus','warn','⚠️ Chưa có dữ liệu Excel. Vui lòng upload file trước.');return;}
+  const btn=document.getElementById('extractBtn');
+  const sp=document.getElementById('spinner');
+  const tx=document.getElementById('extractTxt');
+  btn.disabled=true; sp.classList.add('show'); tx.textContent='Đang gửi lên AI...';
+  showStatus('aiStatus','info',`⏳ Đang gửi ${rawText.length} ký tự lên AI phân tích...`);
+  try {
+    // Send up to 20000 chars — enough for full declaration
+    const chunk = rawText.slice(0, 20000);
+
+    const prompt = `Bạn là chuyên gia tờ khai hải quan Việt Nam. Phân tích dữ liệu Excel tờ khai dưới đây và trích xuất các trường. Trả về JSON ONLY (không markdown, không giải thích):
+
+{"so_to_khai":"","ma_hinh_thuc":"","ma_hq":"","ten_cua_khau":"","so_invoice":"","so_bl":"","ten_hang":"","ten_ncc":"","so_luong":"","don_vi":"","don_gia_usd":"","tri_gia_usd":"","ty_gia":"","thue_suat_nhap_khau":"","thue_suat_vat":"","ngay_dang_ky":""}
+
+Hướng dẫn:
+- so_to_khai: số tờ khai, chuỗi 10-15 chữ số (ví dụ: 108287591530)
+- ma_hinh_thuc: A41, A12... (mã loại hình xuất nhập khẩu)
+- ma_hq: mã chi cục hải quan (ví dụ: 02PG, 01A1...)
+- ten_cua_khau: tên cửa khẩu (ví dụ: Cát Lái, Nội Bài...)
+- so_invoice: số hóa đơn thương mại
+- so_bl: số vận đơn B/L hoặc AWB
+- ten_hang: tên hàng hóa đầy đủ (tiếng Anh thường viết HOA)
+- ten_ncc: tên người bán/nhà cung cấp nước ngoài
+- so_luong: chỉ con số (ví dụ: 38.94)
+- don_vi: đơn vị tính (MTS, KGS, CTN, PCS...)
+- don_gia_usd: đơn giá USD CIF, chỉ số (ví dụ: 1475)
+- tri_gia_usd: trị giá tổng USD CIF, chỉ số (ví dụ: 57436.5)
+- ty_gia: tỷ giá VND/USD, số 5 chữ số (ví dụ: 26161)
+- thue_suat_nhap_khau: % thuế nhập khẩu, chỉ số (ví dụ: 0)
+- thue_suat_vat: % VAT, chỉ số (ví dụ: 8 hoặc 10)
+- ngay_dang_ky: ngày đăng ký tờ khai
+Để "" nếu không tìm thấy. Chỉ JSON.
+
+DỮ LIỆU EXCEL:
+${chunk}`;
+
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        model: 'claude-haiku-4-5-20251001',
+        max_tokens: 1000,
+        messages: [{role:'user', content: prompt}]
+      })
+    });
+
+    if(!resp.ok){
+      const errText = await resp.text();
+      throw new Error(`HTTP ${resp.status}: ${errText.slice(0,200)}`);
+    }
+
+    const data = await resp.json();
+    if(data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+
+    const rawResp = data.content.map(b=>b.text||'').join('').trim();
+    console.log('AI raw response:', rawResp); // debug
+
+    let parsed;
+    try {
+      const clean = rawResp.replace(/```json\s*/g,'').replace(/```\s*/g,'').trim();
+      // Find JSON object in response
+      const jsonMatch = clean.match(/\{[\s\S]*\}/);
+      if(!jsonMatch) throw new Error('Không tìm thấy JSON trong response');
+      parsed = JSON.parse(jsonMatch[0]);
+    } catch(pe) {
+      throw new Error(`Parse lỗi: ${pe.message} | Raw: ${rawResp.slice(0,200)}`);
+    }
+
+    // Merge AI result (non-empty overrides)
+    Object.keys(parsed).forEach(k => { if(parsed[k]) extractedInfo[k] = parsed[k]; });
+    showMapping(extractedInfo);
+    renderExcel(extractedInfo);
+    showStatus('aiStatus','success','✅ AI phân tích xong! Bảng tính đã được cập nhật.');
+  } catch(err){
+    showStatus('aiStatus','error','❌ '+err.message);
+    console.error('sendToAI error:', err);
+  } finally{
+    btn.disabled=false; sp.classList.remove('show'); tx.textContent='🤖 Phân Tích Bằng AI & Điền Bảng Tính';
+  }
+}
+
+// ── Number formatters ──────────────────────────────────────────────────
+const f2   = n=>(parseFloat(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const fVND = n=>Math.round(parseFloat(n)||0).toLocaleString('en-US');
+const fQty = n=>(parseFloat(n)||0).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+
+// ── RENDER EXCEL-STYLE PR TAX ──────────────────────────────────────────
+function renderExcel(info){
+  const qty    = parseFloat(info.so_luong)            || 38.94;
+  const up     = parseFloat(info.don_gia_usd)         || 1475;
+  const tv     = parseFloat(info.tri_gia_usd)         || (qty*up);
+  const nkR    = parseFloat(info.thue_suat_nhap_khau) || 0;
+  const vatR   = parseFloat(info.thue_suat_vat)       || 8;
+  const tyGia  = parseFloat(info.ty_gia)              || 26161;
+  const nkUSD  = tv*nkR/100;
+  const nkVND  = nkUSD*tyGia;
+  const vatUSD = tv*vatR/100;
+  const vatVND = vatUSD*tyGia;
+  const totUSD = nkUSD+vatUSD;
+  const totVND = nkVND+vatVND;
+
+  const tk   = info.so_to_khai    || '108287591530';
+  const ht   = info.ma_hinh_thuc  || 'A41';
+  const hq   = info.ma_hq         || '02PG';
+  const inv  = info.so_invoice    || '2605–CI0066T';
+  const hang = info.ten_hang      || 'SODIUM LAURYL ETHER SULFATE 1EO';
+  const dv   = info.don_vi        || 'MTS';
+  const ref  = `Customs form No.${tk} / ${ht} /${hq}${inv?' (Invoice: '+inv+' )':''}`;
+  // Double-check: total VAT từ tờ khai gốc (VND)
+  const vatVND_declared = parseFloat(info.total_vat_vnd) || 0;
+  const dateLabel = info.ngay_dang_ky ? info.ngay_dang_ky.replace(/\/\d{4}/,'').replace(/^0/,'').replace(/\//,'-') : fmtShort(today);
+
+  const COL_W = [22,28,200,65,44,88,96,40,84,108];
+  const COL_L = ['','NO.','ITEMS','Q\'ty','Unit','Unit Price USD(CIF)','TAXABLE VALUE USD(CIF)','RATE %','TAX PAYABLE USD','TAX PAYABLE VND'];
+
+  document.getElementById('excelWrapper').innerHTML = `
+  <table class="excel-table">
+    <colgroup>${COL_W.map(w=>`<col style="width:${w}px">`).join('')}</colgroup>
+    <thead>
+      <tr class="ex-col-letters">
+        ${COL_L.map((l,i)=>`<th style="min-width:${COL_W[i]}px">${l}</th>`).join('')}
+      </tr>
+    </thead>
+    <tbody>
+      <tr class="ex-title">
+        <td class="row-num">1</td>
+        <td colspan="9" contenteditable="true">CALCULATION OF IMPORT DUTY &amp; VAT</td>
+      </tr>
+      <tr class="ex-date-row">
+        <td class="row-num">2</td>
+        <td colspan="7"></td>
+        <td colspan="2" contenteditable="true">${dateLabel}</td>
+      </tr>
+      <tr class="ex-header">
+        <td class="row-num">3</td>
+        <td>NO.</td><td>ITEMS</td><td class="tc">Q'ty</td><td class="tc">Unit</td>
+        <td class="tc">Unit Price<br>USD (CIF)</td>
+        <td class="tc">TAXABLE VALUE<br>USD (CIF)</td>
+        <td class="tc">RATE<br>%</td>
+        <td class="tc">TAX PAYABLE<br>USD</td>
+        <td class="tc">TAX PAYABLE<br>VND</td>
+      </tr>
+
+      <tr class="ex-section"><td class="row-num">4</td><td colspan="9"><b>I. Import duty for:</b></td></tr>
+      <tr class="ex-customs-ref">
+        <td class="row-num">5</td><td><b>A.</b></td>
+        <td colspan="8" contenteditable="true">${ref}</td>
+      </tr>
+      <tr class="ex-data">
+        <td class="row-num">6</td>
+        <td class="tc">1</td>
+        <td contenteditable="true">${hang}</td>
+        <td class="tr" contenteditable="true">${fQty(qty)}</td>
+        <td class="tc" contenteditable="true">${dv}</td>
+        <td class="tr" contenteditable="true" style="white-space:nowrap">${f2(up)}</td>
+        <td class="tr" contenteditable="true" style="white-space:nowrap">${f2(tv)}</td>
+        <td class="tc" contenteditable="true" style="color:${nkR===0?'#888':'#1f3864'};font-weight:600">${nkR}</td>
+        <td class="tr" style="white-space:nowrap">${f2(nkUSD)}</td>
+        <td class="tr" style="white-space:nowrap">${nkVND===0?'0':fVND(nkVND)}</td>
+      </tr>
+      <tr class="ex-subtotal">
+        <td class="row-num">7</td>
+        <td colspan="5" style="text-align:right;font-style:italic;padding-right:8px"></td>
+        <td class="tr" style="white-space:nowrap">${f2(tv)}</td><td></td>
+        <td class="tr" style="white-space:nowrap">${f2(nkUSD)}</td>
+        <td class="tr" style="white-space:nowrap">${nkVND===0?'0':fVND(nkVND)}</td>
+      </tr>
+
+      <tr class="ex-section"><td class="row-num">8</td><td colspan="9"><b>II. VAT for:</b></td></tr>
+      <tr class="ex-customs-ref">
+        <td class="row-num">9</td><td><b>A.</b></td>
+        <td colspan="8" contenteditable="true">${ref}</td>
+      </tr>
+      <tr class="ex-data">
+        <td class="row-num">10</td>
+        <td class="tc">1</td>
+        <td contenteditable="true">${hang}</td>
+        <td class="tr">${fQty(qty)}</td>
+        <td class="tc">${dv}</td>
+        <td class="tr" style="white-space:nowrap">${f2(up)}</td>
+        <td class="tr" style="white-space:nowrap">${f2(tv)}</td>
+        <td class="tc" style="color:#1f3864;font-weight:600">${vatR}</td>
+        <td class="tr" style="white-space:nowrap">${f2(vatUSD)}</td>
+        <td class="tr" style="white-space:nowrap">${fVND(vatVND)}</td>
+      </tr>
+      <tr class="ex-subtotal">
+        <td class="row-num">11</td>
+        <td colspan="3" style="font-weight:700;padding-left:6px">TOTAL VAT:</td>
+        <td colspan="2"></td>
+        <td class="tr" style="white-space:nowrap">${f2(tv)}</td><td></td>
+        <td class="tr" style="white-space:nowrap">${f2(vatUSD)}</td>
+        <td class="tr" style="white-space:nowrap">${fVND(vatVND)}</td>
+      </tr>
+
+      <tr class="ex-spacer"><td class="row-num">12</td><td colspan="9"></td></tr>
+      <tr class="ex-grand-total">
+        <td class="row-num">13</td>
+        <td colspan="7" style="text-align:right;padding-right:10px">TOTAL TAX PAYABLE</td>
+        <td class="tr" style="white-space:nowrap">${f2(totUSD)}</td>
+        <td class="tr" style="white-space:nowrap">${fVND(totVND)}</td>
+      </tr>
+      ${vatVND_declared ? `<tr style="background:#fff8e1">
+        <td class="row-num">14</td>
+        <td colspan="7" style="text-align:right;padding-right:10px;font-size:10px;color:#888;font-style:italic">
+          ✓ Tổng VAT theo tờ khai gốc (double-check)
+        </td>
+        <td class="tr" style="font-size:10px;color:#888"></td>
+        <td class="tr" style="font-size:10px;color:${Math.abs(vatVND_declared-totVND)<100?'#2e7d32':'#c00'};font-weight:600">
+          ${fVND(vatVND_declared)}
+          ${Math.abs(vatVND_declared-totVND)<100?' ✓':' ⚠ khác'}
+        </td>
+      </tr>` : ''}
+      <tr class="ex-spacer"><td class="row-num" style="color:transparent">14</td><td colspan="9"></td></tr>
+
+      <tr class="ex-notes"><td class="row-num">15</td><td colspan="9"><b>Notes:</b></td></tr>
+      <tr class="ex-notes">
+        <td class="row-num">16</td>
+        <td colspan="9" contenteditable="true" style="min-height:18px;padding:5px 6px">&nbsp;</td>
+      </tr>
+      <tr class="ex-sig-gap"><td class="row-num">17</td><td colspan="9"></td></tr>
+      <tr class="ex-sig">
+        <td class="row-num">18</td>
+        <td colspan="2" style="padding-left:10px">Prepared by,</td>
+        <td colspan="4"></td>
+        <td colspan="3">Approved by,</td>
+      </tr>
+      <tr class="ex-sig-gap"><td class="row-num">19</td><td colspan="9"></td></tr>
+      <tr class="ex-sig">
+        <td class="row-num">20</td>
+        <td colspan="2" contenteditable="true" style="padding-left:10px">Vo Thi Kim Ly</td>
+        <td colspan="4"></td>
+        <td colspan="3" contenteditable="true">Nguyen Quy Lam</td>
+      </tr>
+      <tr class="ex-sig-role">
+        <td class="row-num">21</td>
+        <td colspan="2" contenteditable="true" style="padding-left:10px">Logistics Specialist</td>
+        <td colspan="4"></td>
+        <td colspan="3" contenteditable="true">Logistics Manager</td>
+      </tr>
+    </tbody>
+  </table>`;
+}
+
+// ── Print – exact format match ───────────────────────────────────────
+function doPrint(){
+  function liveCell(rowNum, colIdx) {
+    const tbl = document.querySelector('#excelWrapper table');
+    if (!tbl) return '';
+    for (const tr of tbl.querySelectorAll('tr')) {
+      const rn = tr.querySelector('.row-num');
+      if (rn && rn.textContent.trim() === String(rowNum)) {
+        const tds = tr.querySelectorAll('td:not(.row-num)');
+        return tds[colIdx] ? tds[colIdx].textContent.trim() : '';
+      }
+    }
+    return '';
+  }
+
+  const title      = liveCell(1,0) || 'CALCULATION OF IMPORT DUTY & VAT';
+  const dateStr    = liveCell(2,8) || liveCell(2,7) || '';
+  const refA_I     = liveCell(5,1);
+  const item1_name = liveCell(6,1);
+  const item1_qty  = liveCell(6,2);
+  const item1_unit = liveCell(6,3);
+  const item1_up   = liveCell(6,4);
+  const item1_tv   = liveCell(6,5);
+  const item1_nkR  = liveCell(6,6);
+  const item1_nkU  = liveCell(6,7);
+  const item1_nkV  = liveCell(6,8);
+  // row 7 td layout: [0]=empty(colspan5), [1]=tv, [2]=empty, [3]=nkUSD, [4]=nkVND
+  const sub1_tv    = liveCell(7,1);
+  const sub1_nkU   = liveCell(7,3);
+  const sub1_nkV   = liveCell(7,4);
+  const refA_II    = liveCell(9,1);
+  const item2_tv   = liveCell(10,5);
+  const item2_vatR = liveCell(10,6);
+  const item2_vatU = liveCell(10,7);
+  const item2_vatV = liveCell(10,8);
+  // row 11 td layout: [0]=TOTAL VAT(colspan3), [1]=empty(colspan2), [2]=tv, [3]=empty, [4]=vatUSD, [5]=vatVND
+  const sub2_tv    = liveCell(11,2);
+  const sub2_vatU  = liveCell(11,4);
+  const sub2_vatV  = liveCell(11,5);
+  // row 13 td layout: [0]=label(colspan7), [1]=tot_usd, [2]=tot_vnd
+  const tot_usd    = liveCell(13,1);
+  const tot_vnd    = liveCell(13,2);
+  const notes      = liveCell(16,0);
+  const prepBy     = liveCell(20,0);   // row20: [0]=prepBy colspan2, [1]=empty, [2]=apprBy
+  const prepTitle  = liveCell(21,0);
+  const apprBy     = liveCell(20,2);
+  const apprTitle  = liveCell(21,2);
+
+  const html = `<!DOCTYPE html>
+<html><head>
+<meta charset="UTF-8">
+<title>PR Tax Calculation</title>
+<style>
+  @page { size: A4 portrait; margin: 14mm 16mm 14mm 16mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Arial, 'Helvetica Neue', sans-serif;
+    font-size: 8.5pt;
+    color: #000;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .doc-title {
+    text-align: center;
+    font-size: 12pt;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 1pt;
+  }
+  .doc-date {
+    text-align: right;
+    font-size: 8pt;
+    margin-bottom: 5pt;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+  td, th {
+    border: 0.75pt solid #000;
+    padding: 2.5pt 3.5pt;
+    vertical-align: middle;
+    line-height: 1.25;
+    word-wrap: break-word;
+    overflow: hidden;
+  }
+
+  /* ── 2-row header ── */
+  .hdr-top th {
+    background: #fff !important;
+    font-weight: 700;
+    font-size: 7.5pt;
+    text-align: center;
+    padding: 2pt 3pt;
+    border-bottom: 0;
+    vertical-align: bottom;
+  }
+  .hdr-bot th {
+    background: #fff !important;
+    font-weight: 700;
+    font-size: 7pt;
+    text-align: center;
+    padding: 1.5pt 3pt;
+    border-top: 0;
+  }
+  /* thick outer border on header */
+  .hdr-top th:first-child, .hdr-bot th:first-child { border-left: 1.5pt solid #000; }
+  .hdr-top th:last-child,  .hdr-bot th:last-child  { border-right: 1.5pt solid #000; }
+  .hdr-top th { border-top: 1.5pt solid #000; }
+  .hdr-bot th { border-bottom: 1.5pt solid #000; }
+
+  /* ── Section row (I. II.) ── */
+  .row-section td {
+    background: #fff !important;
+    font-weight: 700;
+    font-size: 8.5pt;
+    padding: 2.5pt 4pt;
+  }
+
+  /* ── Customs ref (italic bold) ── */
+  .row-ref td {
+    background: #fff !important;
+    font-style: italic;
+    font-weight: 700;
+    font-size: 7.5pt;
+    border-top: 0;
+    border-bottom: 0;
+  }
+
+  /* ── Data row ── */
+  .row-data td { background: #fff; font-size: 8pt; }
+
+  /* ── Subtotal ── */
+  .row-sub td {
+    background: #fff !important;
+    font-weight: 700;
+    font-size: 8pt;
+  }
+
+  /* ── Grand total ── */
+  .row-grand td {
+    background: #fff !important;
+    font-weight: 700;
+    font-size: 8.5pt;
+    border-top: 1.5pt solid #000;
+    border-bottom: 1.5pt solid #000;
+  }
+
+  /* ── Borderless ── */
+  .row-blank td { border: none !important; height: 3pt; padding: 0; }
+  .row-notes td { border: none !important; font-size: 8pt; padding-top: 2pt; }
+  .row-sig td   { border: none !important; font-size: 8.5pt; padding-top: 28pt; }
+  .row-name td  { border: none !important; font-weight: 700; font-size: 9pt; padding-top: 2pt; }
+  .row-role td  { border: none !important; font-size: 8pt; color: #222; padding-top: 1pt; }
+
+  .tc { text-align: center !important; }
+  .tr { text-align: right !important; white-space: nowrap; }
+  .tl { text-align: left !important; }
+
+  /* Column widths — portrait A4 ~178mm usable */
+  col.c-no   { width: 4%; }
+  col.c-item { width: 30%; }
+  col.c-qty  { width: 7%; }
+  col.c-unit { width: 5%; }
+  col.c-up   { width: 10%; }
+  col.c-tv   { width: 11%; }
+  col.c-rate { width: 5%; }
+  col.c-usd  { width: 13%; }
+  col.c-vnd  { width: 15%; }
+</style>
+</head>
+<body>
+
+<div class="doc-title">${title}</div>
+<div class="doc-date">${dateStr}</div>
+
+<table>
+  <colgroup>
+    <col class="c-no"><col class="c-item"><col class="c-qty"><col class="c-unit">
+    <col class="c-up"><col class="c-tv"><col class="c-rate"><col class="c-usd"><col class="c-vnd">
+  </colgroup>
+  <thead>
+    <!-- Row 1: merged labels -->
+    <tr class="hdr-top">
+      <th rowspan="2">NO.</th>
+      <th rowspan="2">ITEMS</th>
+      <th rowspan="2">Q'ty</th>
+      <th rowspan="2">Unit</th>
+      <th>Unit Price</th>
+      <th>TAXABLE VALUE</th>
+      <th rowspan="2">RATE<br>%</th>
+      <th colspan="2">TAX PAYABLE</th>
+    </tr>
+    <!-- Row 2: sub-labels -->
+    <tr class="hdr-bot">
+      <th>USD (CIF)</th>
+      <th>USD (CIF)</th>
+      <th>USD</th>
+      <th>VND</th>
+    </tr>
+  </thead>
+  <tbody>
+
+    <!-- I. Import duty -->
+    <tr class="row-section">
+      <td colspan="9"><strong>I. Import duty for:</strong></td>
+    </tr>
+    <tr class="row-ref">
+      <td><em><strong>A.</strong></em></td>
+      <td colspan="8"><em>${refA_I}</em></td>
+    </tr>
+    <tr class="row-data">
+      <td class="tc">1</td>
+      <td>${item1_name}</td>
+      <td class="tr">${item1_qty}</td>
+      <td class="tc">${item1_unit}</td>
+      <td class="tr" style="white-space:nowrap">${item1_up}</td>
+      <td class="tr" style="white-space:nowrap">${item1_tv}</td>
+      <td class="tc">${item1_nkR}</td>
+      <td class="tr" style="white-space:nowrap">${item1_nkU}</td>
+      <td class="tr" style="white-space:nowrap">${item1_nkV}</td>
+    </tr>
+    <tr class="row-sub">
+      <td colspan="5" style="border-right:0"></td>
+      <td class="tr" style="white-space:nowrap">${sub1_tv}</td>
+      <td style="border-left:0;border-right:0"></td>
+      <td class="tr" style="white-space:nowrap"><strong>${sub1_nkU}</strong></td>
+      <td class="tr" style="white-space:nowrap"><strong>${sub1_nkV}</strong></td>
+    </tr>
+
+    <!-- II. VAT -->
+    <tr class="row-section">
+      <td colspan="9"><strong>II. VAT for:</strong></td>
+    </tr>
+    <tr class="row-ref">
+      <td><em><strong>A.</strong></em></td>
+      <td colspan="8"><em>${refA_II}</em></td>
+    </tr>
+    <tr class="row-data">
+      <td class="tc">1</td>
+      <td>${item1_name}</td>
+      <td class="tr">${item1_qty}</td>
+      <td class="tc">${item1_unit}</td>
+      <td class="tr" style="white-space:nowrap">${item1_up}</td>
+      <td class="tr" style="white-space:nowrap">${item2_tv}</td>
+      <td class="tc">${item2_vatR}</td>
+      <td class="tr" style="white-space:nowrap">${item2_vatU}</td>
+      <td class="tr" style="white-space:nowrap">${item2_vatV}</td>
+    </tr>
+    <tr class="row-sub">
+      <td colspan="3"><strong>TOTAL VAT:</strong></td>
+      <td colspan="2" style="border-right:0"></td>
+      <td class="tr" style="white-space:nowrap">${sub2_tv}</td>
+      <td style="border-left:0;border-right:0"></td>
+      <td class="tr" style="white-space:nowrap"><strong>${sub2_vatU}</strong></td>
+      <td class="tr" style="white-space:nowrap"><strong>${sub2_vatV}</strong></td>
+    </tr>
+
+    <!-- blank spacer -->
+    <tr><td colspan="9" style="border:none;height:4pt;padding:0"></td></tr>
+
+    <!-- Grand Total — NO border on middle cells, only USD+VND cols have border -->
+    <tr class="row-grand">
+      <td style="border:1.5pt solid #000;border-right:none"></td>
+      <td colspan="6" class="tc" style="border-top:1.5pt solid #000;border-bottom:1.5pt solid #000;border-left:none;border-right:none"><strong>TOTAL TAX PAYABLE</strong></td>
+      <td class="tr" style="border:1.5pt solid #000;white-space:nowrap"><strong>${tot_usd}</strong></td>
+      <td class="tr" style="border:1.5pt solid #000;white-space:nowrap"><strong>${tot_vnd}</strong></td>
+    </tr>
+
+    <!-- Notes -->
+    <tr><td colspan="9" style="border:none;height:4pt;padding:0"></td></tr>
+    <tr class="row-notes">
+      <td colspan="9"><strong>Notes:</strong>${notes && notes.trim() && notes !== '\u00a0' ? ' ' + notes : ''}</td>
+    </tr>
+
+  </tbody>
+</table>
+
+<!-- Signatures — outside table for clean layout -->
+<div style="display:flex;justify-content:space-between;margin-top:28pt;padding:0 4pt;">
+  <div style="text-align:center;min-width:160pt">
+    <div style="font-size:9pt">Prepared by,</div>
+    <div style="height:44pt"></div>
+    <div style="font-weight:700;font-size:9.5pt">${prepBy}</div>
+    <div style="font-size:9pt;color:#222">${prepTitle}</div>
+  </div>
+  <div style="text-align:center;min-width:160pt">
+    <div style="font-size:9pt">Approved by,</div>
+    <div style="height:44pt"></div>
+    <div style="font-weight:700;font-size:9.5pt">${apprBy}</div>
+    <div style="font-size:9pt;color:#222">${apprTitle}</div>
+  </div>
+</div>
+
+</body></html>`;
+
+  const w = window.open('', '_blank');
+  w.document.write(html);
+  w.document.close();
+  setTimeout(() => w.print(), 500);
+}
+
+// ── Reset ──────────────────────────────────────────────────────────────
+function resetAll(){
+  uploadedFile=null; parsedSheets={}; allCells={}; rawText=''; extractedInfo={};
+  document.getElementById('fi').value='';
+  document.getElementById('fileInfo').classList.remove('show');
+  document.getElementById('rawPreview').classList.remove('show');
+  document.getElementById('mappingCard').style.display='none';
+  showStatus('statusBar','',''); showStatus('aiStatus','','');
+  renderExcel({so_to_khai:'108287591530',ma_hinh_thuc:'A41',ma_hq:'02PG',
+    so_invoice:'2605–CI0066T',ten_hang:'SODIUM LAURYL ETHER SULFATE 1EO',
+    ten_ncc:'GLOBAL ECO CHEMICALS MALAYSIA SDN BHD',
+    so_luong:'38.94',don_vi:'MTS',don_gia_usd:'1475',tri_gia_usd:'57436.50',
+    ty_gia:'26161',thue_suat_nhap_khau:'0',thue_suat_vat:'8'});
+}
+
+// ── Email tab ──────────────────────────────────────────────────────────
+function copyToEmailTab(){
+  if(!extractedInfo.so_to_khai){showStatus('statusBar','warn','⚠️ Vui lòng upload và phân tích trước.');return;}
+  const vatUSD=(parseFloat(extractedInfo.tri_gia_usd)||57436.5)*(parseFloat(extractedInfo.thue_suat_vat)||8)/100;
+  const vatVND=Math.round(vatUSD*(parseFloat(extractedInfo.ty_gia)||26161));
+  emailRows.push({
+    so_to_khai:extractedInfo.so_to_khai||'',
+    ten_hang:extractedInfo.ten_hang||'',
+    ten_ncc:extractedInfo.ten_ncc||'',
+    invoice:extractedInfo.so_invoice||'',
+    tien_thue:vatVND,
+    due:fmtLong(today),
+    notes:`Cập ngày\n${fmtLong(new Date(today-7*86400000))}`
+  });
+  renderEmailRows();
+  switchTab(2);
+}
+function addEmailRow(){
+  emailRows.push({so_to_khai:'',ten_hang:'',ten_ncc:'',invoice:'',tien_thue:0,due:fmtLong(today),notes:''});
+  renderEmailRows();
+}
+function delEmailRow(i){emailRows.splice(i,1);renderEmailRows();updatePreview();}
+const esc = s=>(s||'').replace(/"/g,'&quot;');
+function renderEmailRows(){
+  document.getElementById('emailTbody').innerHTML=emailRows.map((r,i)=>`
+    <tr>
+      <td class="tc">${i+1}</td>
+      <td><input style="background:transparent;border:none;color:inherit;width:130px;font-size:11px" value="${esc(r.so_to_khai)}" onchange="emailRows[${i}].so_to_khai=this.value"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:200px;font-size:11px" value="${esc(r.ten_hang)}" onchange="emailRows[${i}].ten_hang=this.value"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:180px;font-size:11px" value="${esc(r.ten_ncc)}" onchange="emailRows[${i}].ten_ncc=this.value"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:110px;font-size:11px" value="${esc(r.invoice)}" onchange="emailRows[${i}].invoice=this.value"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:120px;text-align:right;font-size:11px" value="${r.tien_thue?r.tien_thue.toLocaleString('en-US'):''}" onchange="emailRows[${i}].tien_thue=parseFloat(this.value.replace(/,/g,''))||0"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:90px;font-size:11px" value="${esc(r.due)}" onchange="emailRows[${i}].due=this.value"></td>
+      <td><input style="background:transparent;border:none;color:inherit;width:140px;font-size:11px" value="${esc(r.notes)}" onchange="emailRows[${i}].notes=this.value"></td>
+      <td><button onclick="delEmailRow(${i})" style="background:none;border:none;color:#e05c5c;cursor:pointer;font-size:15px">✕</button></td>
+    </tr>`).join('');
+}
+function updatePreview(){
+  const intro=(document.getElementById('eIntro').value||'').replace(/\n/g,'<br>');
+  const total=emailRows.reduce((s,r)=>s+(r.tien_thue||0),0);
+  const rows=emailRows.map((r,i)=>`<tr>
+    <td class="tc">${i+1}</td><td>${r.so_to_khai||''}</td><td>${r.ten_hang||''}</td>
+    <td>${r.ten_ncc||''}</td><td>${r.invoice||''}</td>
+    <td class="tr red">${r.tien_thue?r.tien_thue.toLocaleString('en-US'):''}</td>
+    <td class="tc">${r.due||''}</td>
+    <td style="font-size:10px;color:#555">${(r.notes||'').replace(/\n/g,'<br>')}</td>
+  </tr>`).join('');
+  document.getElementById('emailPreview').innerHTML=`
+    <div class="email-subject-line">📋 ${document.getElementById('eSubject').value||''}</div>
+    <p>${intro}</p>
+    <table class="email-table">
+      <thead><tr><th>STT</th><th>SỐ TỜ KHAI</th><th>TÊN HÀNG</th><th>TÊN NCC</th><th>INVOICE</th><th>TIỀN THUẾ (VND)</th><th>DUE</th><th>NOTES</th></tr></thead>
+      <tbody>${rows}</tbody>
+      ${total?`<tfoot><tr><td colspan="5" style="font-weight:700;text-align:right;background:#fff3cd">TỔNG:</td><td class="tr red" style="background:#fff3cd">${total.toLocaleString('en-US')}</td><td colspan="2" style="background:#fff3cd"></td></tr></tfoot>`:''}
+    </table>
+    <p style="margin-top:14px;font-size:11px">Trân trọng,<br><b>Logistics Team</b></p>`;
+}
+function printEmail(){
+  updatePreview();
+  const c=document.getElementById('emailPreview').innerHTML;
+  const w=window.open('','_blank');
+  w.document.write(`<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Email Thuế</title>
+  <style>body{font-family:Calibri,Arial,sans-serif;font-size:12px;margin:20px;}
+  table{width:100%;border-collapse:collapse;}th{background:#1f3864;color:#fff;padding:6px 9px;border:1px solid #999;font-size:10.5px;}
+  td{padding:5px 9px;border:1px solid #ccc;}tr:nth-child(even) td{background:#f5f8ff;}
+  .tc{text-align:center}.tr{text-align:right}.red{color:#c00;font-weight:700}</style>
+  </head><body>${c}</body></html>`);
+  w.document.close();setTimeout(()=>w.print(),350);
+}
+
+// ── Init ───────────────────────────────────────────────────────────────
+resetAll();
+emailRows=[{so_to_khai:'108287591530',ten_hang:'SODIUM LAURYL ETHER SULFATE 1EO',
+  ten_ncc:'GLOBAL ECO CHEMICALS MALAYSIA SDN BHD',invoice:'2605–CI0066T',
+  tien_thue:120207702,due:'6/2/2026',notes:'Cập ngày\n5/25/2026'}];
+renderEmailRows();
+updatePreview();
+</script>
+</body>
+</html>
